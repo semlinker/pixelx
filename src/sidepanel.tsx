@@ -15,6 +15,7 @@ type ViewMode = 'chat' | 'settings' | 'advanced' | 'saved' | 'history'
 function SidePanelContent() {
   const [currentView, setCurrentView] = useState<ViewMode>('chat')
   const [isProcessing, setIsProcessing] = useState(false)
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const { theme, toggleTheme } = useTheme()
 
   const handleClose = () => {
@@ -39,10 +40,10 @@ function SidePanelContent() {
   }
 
   const handleSelectSession = (sessionId: string) => {
-    // 这里需要通知 ChatInterface 切换到指定会话
-    // 暂时先切换回聊天视图
+    // 设置当前会话ID并切换回聊天视图
+    setCurrentSessionId(sessionId)
     setCurrentView('chat')
-    // TODO: 实现会话切换逻辑
+    console.log('切换到会话:', sessionId)
   }
 
   const handleBackToChat = () => {
@@ -181,6 +182,7 @@ function SidePanelContent() {
           <div className="flex-1 flex flex-col min-h-0">
             <ChatInterface 
               onProcessingChange={setIsProcessing}
+              sessionId={currentSessionId || undefined}
             />
           </div>
         )}

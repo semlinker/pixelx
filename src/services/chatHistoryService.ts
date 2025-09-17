@@ -141,6 +141,7 @@ class ChatHistoryService {
   // 添加消息到会话
   async addMessage(sessionId: string, message: ChatMessage): Promise<boolean> {
     try {
+      console.log('添加消息到会话:', sessionId, message)
       const sessions = await this.getChatSessions()
       const sessionIndex = sessions.findIndex(s => s.id === sessionId)
       
@@ -152,6 +153,7 @@ class ChatHistoryService {
       // 添加消息
       sessions[sessionIndex].messages.push(message)
       sessions[sessionIndex].updatedAt = Date.now()
+      console.log('消息已添加到会话，当前消息数量:', sessions[sessionIndex].messages.length)
 
       // 限制消息数量
       if (sessions[sessionIndex].messages.length > this.MAX_MESSAGES_PER_SESSION) {

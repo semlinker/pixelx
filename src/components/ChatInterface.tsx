@@ -21,9 +21,10 @@ interface ChatMessage {
 
 interface ChatInterfaceProps {
   onProcessingChange: (isProcessing: boolean) => void
+  sessionId?: string // 可选的会话ID，用于外部切换会话
 }
 
-const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => {
+const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange, sessionId }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [inputValue, setInputValue] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
@@ -51,13 +52,36 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
     // 更新本地状态
     setMessages(prev => [...prev, imageMessage])
     
-    // 保存到历史记录
-    if (currentSessionId) {
-      const imageHistoryMessage: ChatHistoryMessage = {
-        ...imageMessage,
-        timestamp: imageMessage.timestamp.getTime()
+    // 确保有有效的会话ID
+    let sessionId = currentSessionId
+    if (!sessionId) {
+      // 如果没有当前会话，获取或创建一个
+      const currentSession = await chatHistoryService.getCurrentSession()
+      if (currentSession) {
+        sessionId = currentSession.id
+        setCurrentSessionId(sessionId)
+      } else {
+        // 创建新会话
+        const newSession = await chatHistoryService.createNewSession()
+        sessionId = newSession.id
+        setCurrentSessionId(sessionId)
       }
-      await chatHistoryService.addMessage(currentSessionId, imageHistoryMessage)
+    }
+    
+    // 保存到历史记录
+    if (sessionId) {
+      const imageHistoryMessage: ChatHistoryMessage = {
+        id: imageMessage.id,
+        type: imageMessage.type,
+        content: imageMessage.content,
+        imageUrl: imageMessage.imageUrl, // 确保imageUrl字段被正确保存
+        timestamp: imageMessage.timestamp.getTime(),
+        savedImageId: imageMessage.savedImageId
+      }
+      console.log('保存图片消息到历史记录:', imageHistoryMessage)
+      await chatHistoryService.addMessage(sessionId, imageHistoryMessage)
+    } else {
+      console.error('无法获取有效的会话ID，图片消息未保存到历史记录')
     }
   }
 
@@ -68,6 +92,46 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
   useEffect(() => {
     scrollToBottom()
   }, [messages])
+
+  // 加载指定会话的消息
+  const loadSessionMessages = async (targetSessionId: string) => {
+    try {
+      setIsLoadingHistory(true)
+      
+      // 切换到指定会话
+      const session = await chatHistoryService.switchToSession(targetSessionId)
+      if (session) {
+        setCurrentSessionId(session.id)
+        // 转换消息格式
+        const convertedMessages: ChatMessage[] = session.messages.map(msg => ({
+          id: msg.id,
+          type: msg.type,
+          content: msg.content,
+          imageUrl: msg.imageUrl, // 确保imageUrl字段被正确转换
+          timestamp: new Date(msg.timestamp),
+          savedImageId: msg.savedImageId
+        }))
+        console.log('加载指定会话消息:', convertedMessages)
+        setMessages(convertedMessages)
+      } else {
+        console.error('会话不存在:', targetSessionId)
+        toast({
+          title: "加载失败",
+          description: "会话不存在",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      console.error('加载会话消息失败:', error)
+      toast({
+        title: "加载失败",
+        description: "无法加载会话消息",
+        variant: "destructive"
+      })
+    } finally {
+      setIsLoadingHistory(false)
+    }
+  }
 
   // 加载聊天历史和已保存的图片
   useEffect(() => {
@@ -81,18 +145,28 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
           setCurrentSessionId(currentSession.id)
           // 转换消息格式
           const convertedMessages: ChatMessage[] = currentSession.messages.map(msg => ({
-            ...msg,
-            timestamp: new Date(msg.timestamp)
+            id: msg.id,
+            type: msg.type,
+            content: msg.content,
+            imageUrl: msg.imageUrl, // 确保imageUrl字段被正确转换
+            timestamp: new Date(msg.timestamp),
+            savedImageId: msg.savedImageId
           }))
+          console.log('加载聊天历史消息:', convertedMessages)
           setMessages(convertedMessages)
         } else {
           // 如果没有当前会话，创建新会话
           const newSession = await chatHistoryService.createNewSession()
           setCurrentSessionId(newSession.id)
           const convertedMessages: ChatMessage[] = newSession.messages.map(msg => ({
-            ...msg,
-            timestamp: new Date(msg.timestamp)
+            id: msg.id,
+            type: msg.type,
+            content: msg.content,
+            imageUrl: msg.imageUrl, // 确保imageUrl字段被正确转换
+            timestamp: new Date(msg.timestamp),
+            savedImageId: msg.savedImageId
           }))
+          console.log('创建新会话消息:', convertedMessages)
           setMessages(convertedMessages)
         }
         
@@ -112,8 +186,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
         const newSession = await chatHistoryService.createNewSession()
         setCurrentSessionId(newSession.id)
         const convertedMessages: ChatMessage[] = newSession.messages.map(msg => ({
-          ...msg,
-          timestamp: new Date(msg.timestamp)
+          id: msg.id,
+          type: msg.type,
+          content: msg.content,
+          imageUrl: msg.imageUrl, // 确保imageUrl字段被正确转换
+          timestamp: new Date(msg.timestamp),
+          savedImageId: msg.savedImageId
         }))
         setMessages(convertedMessages)
       } finally {
@@ -124,6 +202,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
     loadData()
   }, [])
 
+  // 监听外部传入的sessionId变化
+  useEffect(() => {
+    if (sessionId && sessionId !== currentSessionId) {
+      console.log('切换到会话:', sessionId)
+      loadSessionMessages(sessionId)
+    }
+  }, [sessionId])
+
   // 监听来自背景脚本的消息
   useEffect(() => {
 
@@ -131,12 +217,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
     const checkPendingImage = async () => {
       try {
         const result = await chrome.storage.local.get(['pendingImageUrl', 'timestamp'])
+        console.log('检查待处理图片:', result)
         if (result.pendingImageUrl && result.timestamp) {
           // 检查时间戳，如果图片是最近5秒内添加的，则处理它
           const now = Date.now()
           if (now - result.timestamp < 5000) {
+            console.log('处理待处理图片:', result.pendingImageUrl)
             // 添加图片
-            addImageMessage(result.pendingImageUrl, '')
+            await addImageMessage(result.pendingImageUrl, '')
+          } else {
+            console.log('图片时间戳过期，跳过处理')
           }
           // 无论是否处理，都清除存储的图片，避免重复处理
           chrome.storage.local.remove(['pendingImageUrl', 'timestamp'])
@@ -183,8 +273,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
     
     // 保存用户消息到历史记录
     const userHistoryMessage: ChatHistoryMessage = {
-      ...userMessage,
-      timestamp: userMessage.timestamp.getTime()
+      id: userMessage.id,
+      type: userMessage.type,
+      content: userMessage.content,
+      imageUrl: userMessage.imageUrl, // 确保imageUrl字段被正确保存
+      timestamp: userMessage.timestamp.getTime(),
+      savedImageId: userMessage.savedImageId
     }
     await chatHistoryService.addMessage(currentSessionId, userHistoryMessage)
     
@@ -219,8 +313,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
         
         // 保存AI消息到历史记录
         const aiHistoryMessage: ChatHistoryMessage = {
-          ...aiMessage,
-          timestamp: aiMessage.timestamp.getTime()
+          id: aiMessage.id,
+          type: aiMessage.type,
+          content: aiMessage.content,
+          imageUrl: aiMessage.imageUrl, // 确保imageUrl字段被正确保存
+          timestamp: aiMessage.timestamp.getTime(),
+          savedImageId: aiMessage.savedImageId
         }
         await chatHistoryService.addMessage(currentSessionId, aiHistoryMessage)
       } else {
@@ -236,8 +334,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
         
         // 保存错误消息到历史记录
         const errorHistoryMessage: ChatHistoryMessage = {
-          ...errorMessage,
-          timestamp: errorMessage.timestamp.getTime()
+          id: errorMessage.id,
+          type: errorMessage.type,
+          content: errorMessage.content,
+          imageUrl: errorMessage.imageUrl, // 确保imageUrl字段被正确保存
+          timestamp: errorMessage.timestamp.getTime(),
+          savedImageId: errorMessage.savedImageId
         }
         await chatHistoryService.addMessage(currentSessionId, errorHistoryMessage)
       }
@@ -254,8 +356,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
       
       // 保存错误消息到历史记录
       const errorHistoryMessage: ChatHistoryMessage = {
-        ...errorMessage,
-        timestamp: errorMessage.timestamp.getTime()
+        id: errorMessage.id,
+        type: errorMessage.type,
+        content: errorMessage.content,
+        imageUrl: errorMessage.imageUrl, // 确保imageUrl字段被正确保存
+        timestamp: errorMessage.timestamp.getTime(),
+        savedImageId: errorMessage.savedImageId
       }
       await chatHistoryService.addMessage(currentSessionId, errorHistoryMessage)
     } finally {
