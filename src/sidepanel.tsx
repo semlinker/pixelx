@@ -70,13 +70,6 @@ function SidePanelContent() {
               )}
             </button>
             <button
-              onClick={handleSettings}
-              className="p-3 hover:bg-muted/50 rounded-xl transition-all duration-200 group"
-              title="设置"
-            >
-              <CogIcon className="w-5 h-5 text-muted-foreground group-hover:text-foreground transition-colors" />
-            </button>
-            <button
               onClick={handleClose}
               className="p-3 hover:bg-destructive/10 hover:text-destructive rounded-xl transition-all duration-200 group"
               title="关闭"

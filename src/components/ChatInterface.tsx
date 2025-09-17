@@ -1,7 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { BookmarkIcon, PaperAirplaneIcon, DownloadIcon, ClipboardCopyIcon, CloudUploadIcon } from './icons'
+import { BookmarkIcon, PaperAirplaneIcon, DownloadIcon, ClipboardCopyIcon, CloudUploadIcon, EyeIcon, SaveIcon, TrashIcon, XIcon } from './icons'
 import { aiService } from '../services/aiService'
 import { downloadImage, copyImageToClipboard, uploadImage, convertFileToDataUrl } from '../utils/imageUtils'
+import { useToast } from './ui/use-toast'
+import { Toaster } from './ui/toaster'
+import { useConfirm } from './ui/use-confirm'
+import { ConfirmDialog } from './ui/confirm-dialog'
 
 interface ChatMessage {
   id: string
@@ -26,7 +30,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
   ])
   const [inputValue, setInputValue] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
+  const [hoveredImageId, setHoveredImageId] = useState<string | null>(null)
+  const [showImageViewer, setShowImageViewer] = useState(false)
+  const [viewerImageUrl, setViewerImageUrl] = useState('')
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const { toast } = useToast()
+  const confirm = useConfirm()
 
   // 添加图片消息
   const addImageMessage = (imageUrl: string, content: string) => {
@@ -165,12 +174,25 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
       const lastAiMessage = messages.filter(m => m.type === 'ai' && m.imageUrl).pop()
       if (lastAiMessage?.imageUrl) {
         await downloadImage(lastAiMessage.imageUrl, `image-dream-${Date.now()}.png`)
+        toast({
+          title: "下载成功",
+          description: "图片已下载到本地",
+          variant: "success"
+        })
       } else {
-        alert('没有可下载的图片')
+        toast({
+          title: "下载失败",
+          description: "没有可下载的图片",
+          variant: "destructive"
+        })
       }
     } catch (error) {
       console.error('下载失败:', error)
-      alert('下载失败，请重试')
+      toast({
+        title: "下载失败",
+        description: "请重试",
+        variant: "destructive"
+      })
     }
   }
 
@@ -179,13 +201,25 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
       const lastAiMessage = messages.filter(m => m.type === 'ai' && m.imageUrl).pop()
       if (lastAiMessage?.imageUrl) {
         await copyImageToClipboard(lastAiMessage.imageUrl)
-        alert('图片已复制到剪贴板')
+        toast({
+          title: "复制成功",
+          description: "图片已复制到剪贴板",
+          variant: "success"
+        })
       } else {
-        alert('没有可复制的图片')
+        toast({
+          title: "复制失败",
+          description: "没有可复制的图片",
+          variant: "destructive"
+        })
       }
     } catch (error) {
       console.error('复制失败:', error)
-      alert('复制失败，请重试')
+      toast({
+        title: "复制失败",
+        description: "请重试",
+        variant: "destructive"
+      })
     }
   }
 
@@ -196,14 +230,108 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
       
       // 将上传的图片添加到聊天记录
       addImageMessage(dataUrl, '')
+      toast({
+        title: "上传成功",
+        description: "图片已上传",
+        variant: "success"
+      })
     } catch (error) {
       console.error('上传失败:', error)
-      alert('上传失败，请重试')
+      toast({
+        title: "上传失败",
+        description: "请重试",
+        variant: "destructive"
+      })
     }
   }
 
   const handlePresetClick = (preset: string) => {
     setInputValue(preset)
+  }
+
+  // 查看大图
+  const handleViewImage = (imageUrl: string) => {
+    setViewerImageUrl(imageUrl)
+    setShowImageViewer(true)
+  }
+
+  // 下载指定图片
+  const handleDownloadImage = async (imageUrl: string) => {
+    try {
+      await downloadImage(imageUrl, `image-${Date.now()}.png`)
+      toast({
+        title: "下载成功",
+        description: "图片已下载到本地",
+        variant: "success"
+      })
+    } catch (error) {
+      console.error('下载失败:', error)
+      toast({
+        title: "下载失败",
+        description: "请重试",
+        variant: "destructive"
+      })
+    }
+  }
+
+  // 复制指定图片
+  const handleCopyImage = async (imageUrl: string) => {
+    try {
+      await copyImageToClipboard(imageUrl)
+      toast({
+        title: "复制成功",
+        description: "图片已复制到剪贴板",
+        variant: "success"
+      })
+    } catch (error) {
+      console.error('复制失败:', error)
+      toast({
+        title: "复制失败",
+        description: "请重试",
+        variant: "destructive"
+      })
+    }
+  }
+
+  // 删除消息
+  const handleDeleteMessage = async (messageId: string) => {
+    const confirmed = await confirm.confirm({
+      title: '删除消息',
+      description: '确定要删除这条消息吗？此操作无法撤销。',
+      confirmText: '删除',
+      cancelText: '取消',
+      variant: 'destructive'
+    })
+    
+    if (confirmed) {
+      setMessages(prev => prev.filter(msg => msg.id !== messageId))
+      toast({
+        title: "删除成功",
+        description: "消息已删除",
+        variant: "success"
+      })
+    }
+  }
+
+  // 保存图片到本地存储
+  const handleSaveImage = async (imageUrl: string) => {
+    try {
+      // 这里可以实现保存到本地存储或收藏夹的功能
+      // 暂时使用下载功能
+      await downloadImage(imageUrl, `saved-image-${Date.now()}.png`)
+      toast({
+        title: "保存成功",
+        description: "图片已保存到本地",
+        variant: "success"
+      })
+    } catch (error) {
+      console.error('保存失败:', error)
+      toast({
+        title: "保存失败",
+        description: "请重试",
+        variant: "destructive"
+      })
+    }
   }
 
   const presets = [
@@ -216,40 +344,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
 
   return (
     <div className="flex flex-col h-full">
-      {/* 工具栏 */}
-      <div className="flex items-center justify-between p-4 glass-effect border-b border-border/50">
-        <div className="flex items-center space-x-2">
-          <div className="w-2 h-2 bg-gradient-accent rounded-full animate-pulse" />
-          <span className="text-sm font-medium text-foreground">AI 聊天助手</span>
-        </div>
-        <div className="flex space-x-2">
-          <button
-            onClick={handleDownload}
-            className="flex items-center space-x-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted/50 text-foreground transition-all duration-200 hover:border-primary/50 group"
-            title="下载图片"
-          >
-            <DownloadIcon className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
-            <span>下载</span>
-          </button>
-          <button
-            onClick={handleCopy}
-            className="flex items-center space-x-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted/50 text-foreground transition-all duration-200 hover:border-primary/50 group"
-            title="复制图片"
-          >
-            <ClipboardCopyIcon className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
-            <span>复制</span>
-          </button>
-          <button
-            onClick={handleUpload}
-            className="flex items-center space-x-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted/50 text-foreground transition-all duration-200 hover:border-primary/50 group"
-            title="上传图片"
-          >
-            <CloudUploadIcon className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
-            <span>上传</span>
-          </button>
-        </div>
-      </div>
-
       {/* 聊天历史 */}
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
         {messages.map((message) => (
@@ -283,17 +377,73 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
                     )}
                     {message.imageUrl && (
                       <div className={message.content.trim() ? 'mt-3' : ''}>
-                        <div className="relative group">
+                        <div 
+                          className="relative group"
+                          onMouseEnter={() => setHoveredImageId(message.id)}
+                          onMouseLeave={() => setHoveredImageId(null)}
+                        >
                           <img
                             src={message.imageUrl}
                             alt="AI 生成结果"
                             className="w-full max-w-md max-h-80 h-auto object-cover rounded-xl cursor-pointer hover:scale-[1.01] transition-transform duration-200 shadow-lg"
-                            onClick={() => console.log('切换到该版本')}
+                            onClick={() => handleViewImage(message.imageUrl!)}
                           />
-                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 rounded-xl transition-colors duration-200 flex items-center justify-center">
-                            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-white/90 backdrop-blur-sm rounded-lg px-3 py-1 text-xs font-medium text-gray-800">
-                              点击查看大图
-                            </div>
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 rounded-xl transition-colors duration-200 flex items-center justify-center">
+                            {/* 悬停时显示的操作按钮 */}
+                            {hoveredImageId === message.id && (
+                              <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-white/90 backdrop-blur-sm rounded-lg px-3 py-2 flex items-center space-x-2 shadow-lg">
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleViewImage(message.imageUrl!)
+                                  }}
+                                  className="p-1.5 text-gray-700 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                                  title="查看大图"
+                                >
+                                  <EyeIcon className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleDownloadImage(message.imageUrl!)
+                                  }}
+                                  className="p-1.5 text-gray-700 hover:text-green-600 hover:bg-green-50 rounded-md transition-colors"
+                                  title="下载图片"
+                                >
+                                  <DownloadIcon className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleCopyImage(message.imageUrl!)
+                                  }}
+                                  className="p-1.5 text-gray-700 hover:text-purple-600 hover:bg-purple-50 rounded-md transition-colors"
+                                  title="复制图片"
+                                >
+                                  <ClipboardCopyIcon className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleSaveImage(message.imageUrl!)
+                                  }}
+                                  className="p-1.5 text-gray-700 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors"
+                                  title="保存图片"
+                                >
+                                  <SaveIcon className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleDeleteMessage(message.id)
+                                  }}
+                                  className="p-1.5 text-gray-700 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                                  title="删除消息"
+                                >
+                                  <TrashIcon className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -385,6 +535,38 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
           </div>
         </div>
       </div>
+
+      {/* 图片查看器 */}
+      {showImageViewer && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50" onClick={() => setShowImageViewer(false)}>
+          <div className="relative max-w-4xl max-h-[90vh] p-4">
+            <img
+              src={viewerImageUrl}
+              alt="大图预览"
+              className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            />
+            <button
+              onClick={() => setShowImageViewer(false)}
+              className="absolute top-2 right-2 p-2 bg-black/50 hover:bg-black/70 text-white rounded-full transition-colors"
+            >
+              <XIcon className="w-6 h-6" />
+            </button>
+          </div>
+        </div>
+      )}
+      <Toaster />
+      <ConfirmDialog
+        open={confirm.isOpen}
+        onOpenChange={confirm.setIsOpen}
+        title={confirm.options.title}
+        description={confirm.options.description}
+        onConfirm={confirm.handleConfirm}
+        onCancel={confirm.handleCancel}
+        confirmText={confirm.options.confirmText}
+        cancelText={confirm.options.cancelText}
+        variant={confirm.options.variant}
+      />
     </div>
   )
 }

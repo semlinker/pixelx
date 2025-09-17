@@ -21,8 +21,23 @@ export const downloadImage = async (imageUrl: string, filename: string = 'image-
 
 export const copyImageToClipboard = async (imageUrl: string) => {
   try {
+    // 检查浏览器是否支持 Clipboard API
+    if (!navigator.clipboard || !window.ClipboardItem) {
+      throw new Error('浏览器不支持剪贴板 API')
+    }
+
     const response = await fetch(imageUrl)
+    if (!response.ok) {
+      throw new Error('图片加载失败')
+    }
+    
     const blob = await response.blob()
+    
+    // 确保 blob 类型是支持的格式
+    const supportedTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
+    if (!supportedTypes.includes(blob.type)) {
+      throw new Error('不支持的图片格式')
+    }
     
     await navigator.clipboard.write([
       new ClipboardItem({
