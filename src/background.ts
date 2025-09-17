@@ -1,11 +1,9 @@
-// 背景脚本：处理消息传递和扩展逻辑
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'openImageInPixelX') {
     handleOpenImageInPixelX(message.imageUrl)
   }
 })
 
-// 注册右键菜单
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: 'edit-image',
@@ -20,7 +18,6 @@ chrome.runtime.onInstalled.addListener(() => {
   })
 })
 
-// 监听右键菜单点击事件
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   
   if (info.menuItemId === 'edit-image' && info.srcUrl && tab?.id) {
