@@ -7,6 +7,8 @@ import { Toaster } from './ui/toaster'
 import { useConfirm } from './ui/use-confirm'
 import { ConfirmDialog } from './ui/confirm-dialog'
 import type { SavedImage } from '../services/imageStorageService'
+import { chatHistoryService } from '../services/chatHistoryService'
+import type { ChatMessage as ChatHistoryMessage } from '../services/chatHistoryService'
 
 interface ChatMessage {
   id: string
@@ -22,14 +24,7 @@ interface ChatInterfaceProps {
 }
 
 const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: '1',
-      type: 'ai',
-      content: '欢迎使用 PixelX！你可以使用自然语言，轻松实现图像编辑，比如风格转换、背景替换、色彩调整等。',
-      timestamp: new Date()
-    }
-  ])
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [inputValue, setInputValue] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
   const [hoveredImageId, setHoveredImageId] = useState<string | null>(null)
@@ -37,12 +32,14 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
   const [viewerImageUrl, setViewerImageUrl] = useState('')
   const [savedImages, setSavedImages] = useState<SavedImage[]>([])
   const [savedImageIds, setSavedImageIds] = useState<Set<string>>(new Set())
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const { toast } = useToast()
   const confirm = useConfirm()
 
   // 添加图片消息
-  const addImageMessage = (imageUrl: string, content: string) => {
+  const addImageMessage = async (imageUrl: string, content: string) => {
     const imageMessage: ChatMessage = {
       id: Date.now().toString(),
       type: 'user',
@@ -50,7 +47,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
       imageUrl: imageUrl,
       timestamp: new Date()
     }
+    
+    // 更新本地状态
     setMessages(prev => [...prev, imageMessage])
+    
+    // 保存到历史记录
+    if (currentSessionId) {
+      const imageHistoryMessage: ChatHistoryMessage = {
+        ...imageMessage,
+        timestamp: imageMessage.timestamp.getTime()
+      }
+      await chatHistoryService.addMessage(currentSessionId, imageHistoryMessage)
+    }
   }
 
   const scrollToBottom = () => {
@@ -61,19 +69,59 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
     scrollToBottom()
   }, [messages])
 
-  // 加载已保存的图片
+  // 加载聊天历史和已保存的图片
   useEffect(() => {
-    const loadSavedImages = async () => {
+    const loadData = async () => {
       try {
+        setIsLoadingHistory(true)
+        
+        // 加载当前会话
+        const currentSession = await chatHistoryService.getCurrentSession()
+        if (currentSession) {
+          setCurrentSessionId(currentSession.id)
+          // 转换消息格式
+          const convertedMessages: ChatMessage[] = currentSession.messages.map(msg => ({
+            ...msg,
+            timestamp: new Date(msg.timestamp)
+          }))
+          setMessages(convertedMessages)
+        } else {
+          // 如果没有当前会话，创建新会话
+          const newSession = await chatHistoryService.createNewSession()
+          setCurrentSessionId(newSession.id)
+          const convertedMessages: ChatMessage[] = newSession.messages.map(msg => ({
+            ...msg,
+            timestamp: new Date(msg.timestamp)
+          }))
+          setMessages(convertedMessages)
+        }
+        
+        // 加载已保存的图片
         const images = await getSavedImages()
         setSavedImages(images)
         setSavedImageIds(new Set(images.map(img => img.id)))
       } catch (error) {
-        console.error('加载已保存图片失败:', error)
+        console.error('加载数据失败:', error)
+        toast({
+          title: "加载失败",
+          description: "无法加载聊天历史，将创建新对话",
+          variant: "destructive"
+        })
+        
+        // 创建默认会话
+        const newSession = await chatHistoryService.createNewSession()
+        setCurrentSessionId(newSession.id)
+        const convertedMessages: ChatMessage[] = newSession.messages.map(msg => ({
+          ...msg,
+          timestamp: new Date(msg.timestamp)
+        }))
+        setMessages(convertedMessages)
+      } finally {
+        setIsLoadingHistory(false)
       }
     }
     
-    loadSavedImages()
+    loadData()
   }, [])
 
   // 监听来自背景脚本的消息
@@ -121,7 +169,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
   }, [])
 
   const handleSendMessage = async () => {
-    if (!inputValue.trim() || isProcessing) return
+    if (!inputValue.trim() || isProcessing || !currentSessionId) return
 
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
@@ -130,7 +178,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
       timestamp: new Date()
     }
 
+    // 更新本地状态
     setMessages(prev => [...prev, userMessage])
+    
+    // 保存用户消息到历史记录
+    const userHistoryMessage: ChatHistoryMessage = {
+      ...userMessage,
+      timestamp: userMessage.timestamp.getTime()
+    }
+    await chatHistoryService.addMessage(currentSessionId, userHistoryMessage)
+    
     const prompt = inputValue
     setInputValue('')
     setIsProcessing(true)
@@ -156,7 +213,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
           imageUrl: result.imageUrl,
           timestamp: new Date()
         }
+        
+        // 更新本地状态
         setMessages(prev => [...prev, aiMessage])
+        
+        // 保存AI消息到历史记录
+        const aiHistoryMessage: ChatHistoryMessage = {
+          ...aiMessage,
+          timestamp: aiMessage.timestamp.getTime()
+        }
+        await chatHistoryService.addMessage(currentSessionId, aiHistoryMessage)
       } else {
         const errorMessage: ChatMessage = {
           id: (Date.now() + 1).toString(),
@@ -164,7 +230,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
           content: result.error || '处理失败，请重试',
           timestamp: new Date()
         }
+        
+        // 更新本地状态
         setMessages(prev => [...prev, errorMessage])
+        
+        // 保存错误消息到历史记录
+        const errorHistoryMessage: ChatHistoryMessage = {
+          ...errorMessage,
+          timestamp: errorMessage.timestamp.getTime()
+        }
+        await chatHistoryService.addMessage(currentSessionId, errorHistoryMessage)
       }
     } catch (error) {
       const errorMessage: ChatMessage = {
@@ -173,7 +248,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
         content: '处理失败，请检查网络连接或 API 配置',
         timestamp: new Date()
       }
+      
+      // 更新本地状态
       setMessages(prev => [...prev, errorMessage])
+      
+      // 保存错误消息到历史记录
+      const errorHistoryMessage: ChatHistoryMessage = {
+        ...errorMessage,
+        timestamp: errorMessage.timestamp.getTime()
+      }
+      await chatHistoryService.addMessage(currentSessionId, errorHistoryMessage)
     } finally {
       setIsProcessing(false)
       onProcessingChange(false)
@@ -423,7 +507,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
     <div className="flex flex-col h-full">
       {/* 聊天历史 */}
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
-        {messages.map((message) => (
+        {isLoadingHistory ? (
+          <div className="flex items-center justify-center h-full">
+            <div className="flex flex-col items-center space-y-4">
+              <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+              <p className="text-sm text-muted-foreground">加载聊天历史...</p>
+            </div>
+          </div>
+        ) : (
+          <>
+            {messages.map((message) => (
           <div
             key={message.id}
             className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -559,8 +652,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
               </div>
             </div>
           </div>
-        ))}
-        <div ref={messagesEndRef} />
+            ))}
+            <div ref={messagesEndRef} />
+          </>
+        )}
       </div>
 
       {/* 输入区域 */}

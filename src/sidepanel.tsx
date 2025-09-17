@@ -5,11 +5,12 @@ import ChatInterface from './components/ChatInterface'
 import SettingsPage from './components/SettingsPage'
 import AdvancedEditor from './components/AdvancedEditor'
 import SavedImagesPage from './components/SavedImagesPage'
+import ChatHistoryPage from './components/ChatHistoryPage'
 import { ThemeProvider, useTheme } from './contexts/ThemeContext'
 import './style.css'
 import './main.css'
 
-type ViewMode = 'chat' | 'settings' | 'advanced' | 'saved'
+type ViewMode = 'chat' | 'settings' | 'advanced' | 'saved' | 'history'
 
 function SidePanelContent() {
   const [currentView, setCurrentView] = useState<ViewMode>('chat')
@@ -31,6 +32,17 @@ function SidePanelContent() {
 
   const handleSavedImages = () => {
     setCurrentView('saved')
+  }
+
+  const handleChatHistory = () => {
+    setCurrentView('history')
+  }
+
+  const handleSelectSession = (sessionId: string) => {
+    // 这里需要通知 ChatInterface 切换到指定会话
+    // 暂时先切换回聊天视图
+    setCurrentView('chat')
+    // TODO: 实现会话切换逻辑
   }
 
   const handleBackToChat = () => {
@@ -89,13 +101,13 @@ function SidePanelContent() {
           <div className="flex space-x-1 bg-muted/30 rounded-xl p-1">
             <button
               onClick={handleBackToChat}
-              className={`flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
+              className={`flex-1 px-2 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
                 currentView === 'chat'
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
-              <div className="flex items-center justify-center space-x-2">
+              <div className="flex items-center justify-center space-x-1">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                 </svg>
@@ -103,27 +115,42 @@ function SidePanelContent() {
               </div>
             </button>
             <button
+              onClick={handleChatHistory}
+              className={`flex-1 px-2 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
+                currentView === 'history'
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+              }`}
+            >
+              <div className="flex items-center justify-center space-x-1">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>历史</span>
+              </div>
+            </button>
+            <button
               onClick={handleSavedImages}
-              className={`flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
+              className={`flex-1 px-2 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
                 currentView === 'saved'
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
-              <div className="flex items-center justify-center space-x-2">
+              <div className="flex items-center justify-center space-x-1">
                 <HeartIcon className="w-4 h-4" />
                 <span>收藏</span>
               </div>
             </button>
             <button
               onClick={handleAdvancedMode}
-              className={`flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
+              className={`flex-1 px-2 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
                 currentView === 'advanced'
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
-              <div className="flex items-center justify-center space-x-2">
+              <div className="flex items-center justify-center space-x-1">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -133,13 +160,13 @@ function SidePanelContent() {
             </button>
             <button
               onClick={handleSettings}
-              className={`flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
+              className={`flex-1 px-2 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
                 currentView === 'settings'
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
-              <div className="flex items-center justify-center space-x-2">
+              <div className="flex items-center justify-center space-x-1">
                 <CogIcon className="w-4 h-4" />
                 <span>设置</span>
               </div>
@@ -156,6 +183,10 @@ function SidePanelContent() {
               onProcessingChange={setIsProcessing}
             />
           </div>
+        )}
+
+        {currentView === 'history' && (
+          <ChatHistoryPage onBack={handleBackToChat} onSelectSession={handleSelectSession} />
         )}
 
         {currentView === 'saved' && (
