@@ -277,6 +277,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
   // 复制指定图片
   const handleCopyImage = async (imageUrl: string) => {
     try {
+      console.log('开始复制图片:', imageUrl)
+      console.log('浏览器支持情况:', {
+        clipboard: !!navigator.clipboard,
+        clipboardItem: !!window.ClipboardItem,
+        permissions: !!navigator.permissions
+      })
+      
       await copyImageToClipboard(imageUrl)
       toast({
         title: "复制成功",
@@ -285,9 +292,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
       })
     } catch (error) {
       console.error('复制失败:', error)
+      const errorMessage = error instanceof Error ? error.message : '未知错误'
       toast({
         title: "复制失败",
-        description: "请重试",
+        description: errorMessage,
         variant: "destructive"
       })
     }

@@ -53,7 +53,8 @@
     "permissions": [
       "activeTab",
       "contextMenus",
-      "sidePanel"
+      "sidePanel",
+      "clipboardWrite"
     ]
   }
 }
