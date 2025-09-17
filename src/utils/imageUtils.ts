@@ -1,4 +1,5 @@
 // 图片处理工具函数
+import { imageStorageService, SavedImage } from '../services/imageStorageService'
 
 export const downloadImage = async (imageUrl: string, filename: string = 'image-dream.png') => {
   try {
@@ -234,4 +235,99 @@ export const resizeImage = (file: File, maxWidth: number = 1024, maxHeight: numb
     img.onerror = reject
     img.src = URL.createObjectURL(file)
   })
+}
+
+// 保存图片到本地存储
+export const saveImageToStorage = async (
+  imageUrl: string, 
+  options: {
+    prompt?: string
+    originalUrl?: string
+    name?: string
+    tags?: string[]
+  } = {}
+): Promise<SavedImage> => {
+  try {
+    return await imageStorageService.saveImage(imageUrl, options)
+  } catch (error) {
+    console.error('保存图片到本地存储失败:', error)
+    throw error
+  }
+}
+
+// 获取已保存的图片
+export const getSavedImages = async (): Promise<SavedImage[]> => {
+  try {
+    return await imageStorageService.getSavedImages()
+  } catch (error) {
+    console.error('获取已保存图片失败:', error)
+    return []
+  }
+}
+
+// 删除已保存的图片
+export const deleteSavedImage = async (imageId: string): Promise<boolean> => {
+  try {
+    return await imageStorageService.deleteImage(imageId)
+  } catch (error) {
+    console.error('删除已保存图片失败:', error)
+    return false
+  }
+}
+
+// 切换图片收藏状态
+export const toggleImageFavorite = async (imageId: string): Promise<boolean> => {
+  try {
+    return await imageStorageService.toggleFavorite(imageId)
+  } catch (error) {
+    console.error('切换图片收藏状态失败:', error)
+    return false
+  }
+}
+
+// 更新图片信息
+export const updateImageInfo = async (
+  imageId: string, 
+  updates: Partial<Pick<SavedImage, 'name' | 'tags' | 'prompt'>>
+): Promise<boolean> => {
+  try {
+    return await imageStorageService.updateImage(imageId, updates)
+  } catch (error) {
+    console.error('更新图片信息失败:', error)
+    return false
+  }
+}
+
+// 获取存储统计信息
+export const getStorageStats = async () => {
+  try {
+    return await imageStorageService.getStorageStats()
+  } catch (error) {
+    console.error('获取存储统计失败:', error)
+    return {
+      totalImages: 0,
+      totalSize: 0,
+      favoriteCount: 0
+    }
+  }
+}
+
+// 搜索已保存的图片
+export const searchSavedImages = async (query: string): Promise<SavedImage[]> => {
+  try {
+    return await imageStorageService.searchImages(query)
+  } catch (error) {
+    console.error('搜索已保存图片失败:', error)
+    return []
+  }
+}
+
+// 清空所有已保存的图片
+export const clearAllSavedImages = async (): Promise<boolean> => {
+  try {
+    return await imageStorageService.clearAllImages()
+  } catch (error) {
+    console.error('清空所有已保存图片失败:', error)
+    return false
+  }
 }

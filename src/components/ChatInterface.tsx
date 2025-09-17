@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { BookmarkIcon, PaperAirplaneIcon, DownloadIcon, ClipboardCopyIcon, CloudUploadIcon, EyeIcon, SaveIcon, TrashIcon, XIcon } from './icons'
+import { BookmarkIcon, PaperAirplaneIcon, DownloadIcon, ClipboardCopyIcon, CloudUploadIcon, EyeIcon, SaveIcon, TrashIcon, XIcon, HeartIcon } from './icons'
 import { aiService } from '../services/aiService'
-import { downloadImage, copyImageToClipboard, uploadImage, convertFileToDataUrl } from '../utils/imageUtils'
+import { downloadImage, copyImageToClipboard, uploadImage, convertFileToDataUrl, saveImageToStorage, getSavedImages, deleteSavedImage, toggleImageFavorite } from '../utils/imageUtils'
 import { useToast } from './ui/use-toast'
 import { Toaster } from './ui/toaster'
 import { useConfirm } from './ui/use-confirm'
 import { ConfirmDialog } from './ui/confirm-dialog'
+import type { SavedImage } from '../services/imageStorageService'
 
 interface ChatMessage {
   id: string
@@ -13,6 +14,7 @@ interface ChatMessage {
   content: string
   imageUrl?: string
   timestamp: Date
+  savedImageId?: string // 关联的已保存图片ID
 }
 
 interface ChatInterfaceProps {
@@ -33,6 +35,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
   const [hoveredImageId, setHoveredImageId] = useState<string | null>(null)
   const [showImageViewer, setShowImageViewer] = useState(false)
   const [viewerImageUrl, setViewerImageUrl] = useState('')
+  const [savedImages, setSavedImages] = useState<SavedImage[]>([])
+  const [savedImageIds, setSavedImageIds] = useState<Set<string>>(new Set())
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const { toast } = useToast()
   const confirm = useConfirm()
@@ -56,6 +60,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
   useEffect(() => {
     scrollToBottom()
   }, [messages])
+
+  // 加载已保存的图片
+  useEffect(() => {
+    const loadSavedImages = async () => {
+      try {
+        const images = await getSavedImages()
+        setSavedImages(images)
+        setSavedImageIds(new Set(images.map(img => img.id)))
+      } catch (error) {
+        console.error('加载已保存图片失败:', error)
+      }
+    }
+    
+    loadSavedImages()
+  }, [])
 
   // 监听来自背景脚本的消息
   useEffect(() => {
@@ -322,20 +341,70 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
   }
 
   // 保存图片到本地存储
-  const handleSaveImage = async (imageUrl: string) => {
+  const handleSaveImage = async (imageUrl: string, messageId?: string) => {
     try {
-      // 这里可以实现保存到本地存储或收藏夹的功能
-      // 暂时使用下载功能
-      await downloadImage(imageUrl, `saved-image-${Date.now()}.png`)
+      // 查找对应的消息以获取提示词
+      const message = messages.find(m => m.id === messageId)
+      const prompt = message?.content || ''
+      
+      const savedImage = await saveImageToStorage(imageUrl, {
+        prompt: prompt,
+        name: `image-${Date.now()}`,
+        tags: ['ai-generated']
+      })
+      
+      // 更新消息关联的保存图片ID
+      if (messageId) {
+        setMessages(prev => prev.map(msg => 
+          msg.id === messageId 
+            ? { ...msg, savedImageId: savedImage.id }
+            : msg
+        ))
+      }
+      
+      // 更新已保存图片列表
+      setSavedImages(prev => [savedImage, ...prev])
+      setSavedImageIds(prev => new Set([...prev, savedImage.id]))
+      
       toast({
         title: "保存成功",
-        description: "图片已保存到本地",
+        description: "图片已保存到本地存储",
         variant: "success"
       })
     } catch (error) {
       console.error('保存失败:', error)
+      const errorMessage = error instanceof Error ? error.message : '保存失败，请重试'
       toast({
         title: "保存失败",
+        description: errorMessage,
+        variant: "destructive"
+      })
+    }
+  }
+
+  // 切换图片收藏状态
+  const handleToggleFavorite = async (imageId: string) => {
+    try {
+      const success = await toggleImageFavorite(imageId)
+      if (success) {
+        // 更新本地状态
+        setSavedImages(prev => prev.map(img => 
+          img.id === imageId 
+            ? { ...img, isFavorite: !img.isFavorite }
+            : img
+        ))
+        
+        const image = savedImages.find(img => img.id === imageId)
+        toast({
+          title: image?.isFavorite ? "已取消收藏" : "已添加收藏",
+          description: image?.isFavorite ? "图片已从收藏中移除" : "图片已添加到收藏",
+          variant: "success"
+        })
+      }
+    } catch (error) {
+      console.error('切换收藏状态失败:', error)
+      toast({
+        title: "操作失败",
         description: "请重试",
         variant: "destructive"
       })
@@ -430,16 +499,35 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
                                 >
                                   <ClipboardCopyIcon className="w-4 h-4" />
                                 </button>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleSaveImage(message.imageUrl!)
-                                  }}
-                                  className="p-1.5 text-gray-700 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors"
-                                  title="保存图片"
-                                >
-                                  <SaveIcon className="w-4 h-4" />
-                                </button>
+                                {message.savedImageId ? (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      const savedImage = savedImages.find(img => img.id === message.savedImageId)
+                                      if (savedImage) {
+                                        handleToggleFavorite(savedImage.id)
+                                      }
+                                    }}
+                                    className="p-1.5 text-gray-700 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                                    title={savedImages.find(img => img.id === message.savedImageId)?.isFavorite ? "取消收藏" : "添加收藏"}
+                                  >
+                                    <HeartIcon 
+                                      className="w-4 h-4" 
+                                      filled={savedImages.find(img => img.id === message.savedImageId)?.isFavorite || false}
+                                    />
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleSaveImage(message.imageUrl!, message.id)
+                                    }}
+                                    className="p-1.5 text-gray-700 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors"
+                                    title="保存到本地存储"
+                                  >
+                                    <SaveIcon className="w-4 h-4" />
+                                  </button>
+                                )}
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation()
