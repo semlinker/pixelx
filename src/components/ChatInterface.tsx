@@ -24,7 +24,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
     {
       id: '1',
       type: 'ai',
-      content: '欢迎使用 PixelX！请上传一张图片，然后用自然语言描述您想要的编辑效果。我可以帮您进行各种图像编辑，比如风格转换、背景替换、色彩调整等。',
+      content: '欢迎使用 PixelX！你可以使用自然语言，轻松实现图像编辑，比如风格转换、背景替换、色彩调整等。',
       timestamp: new Date()
     }
   ])
