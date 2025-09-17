@@ -6,6 +6,7 @@ import { useChatMessages } from '../hooks/useChatMessages'
 import { useImageOperations } from '../hooks/useImageOperations'
 import { useAIService } from '../hooks/useAIService'
 import { usePendingImage } from '../hooks/usePendingImage'
+import { settingsService } from '../services/settingsService'
 import MessageList from './MessageList'
 import ChatInput from './ChatInput'
 import ImageViewer from './ImageViewer'
@@ -148,13 +149,30 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange, sessi
     }
   }
 
-  const presets = [
-    '转为水彩风格',
-    '添加电影感光效',
-    '背景虚化',
-    '黑白滤镜',
-    '复古色调'
-  ]
+  const [presets, setPresets] = useState<string[]>([])
+
+  // 加载预设提示词
+  useEffect(() => {
+    const loadPresets = async () => {
+      try {
+        const settings = await settingsService.loadSettings()
+        const presetNames = settings.presetPrompts.map(prompt => prompt.name)
+        setPresets(presetNames)
+      } catch (error) {
+        console.error('加载预设提示词失败:', error)
+        // 使用默认预设
+        setPresets([
+          '转为水彩风格',
+          '添加电影感光效',
+          '背景虚化',
+          '黑白滤镜',
+          '复古色调'
+        ])
+      }
+    }
+    
+    loadPresets()
+  }, [])
 
   return (
     <div className="flex flex-col h-full">

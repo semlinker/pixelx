@@ -1,8 +1,6 @@
 import React, { useState } from 'react'
-import { CogIcon, XIcon, BookmarkIcon, PaperAirplaneIcon, DownloadIcon, ClipboardCopyIcon, CloudUploadIcon, ArrowRightIcon, LoadingSpinner, HeartIcon } from './components/icons'
-import ImagePreview from './components/ImagePreview'
+import { CogIcon, XIcon, HeartIcon } from './components/icons'
 import ChatInterface from './components/ChatInterface'
-import SettingsPage from './components/SettingsPage'
 import AdvancedEditor from './components/AdvancedEditor'
 import SavedImagesPage from './components/SavedImagesPage'
 import ChatHistoryPage from './components/ChatHistoryPage'
@@ -10,7 +8,7 @@ import { ThemeProvider, useTheme } from './contexts/ThemeContext'
 import './style.css'
 import './main.css'
 
-type ViewMode = 'chat' | 'settings' | 'advanced' | 'saved' | 'history'
+type ViewMode = 'chat' | 'advanced' | 'saved' | 'history'
 
 function SidePanelContent() {
   const [currentView, setCurrentView] = useState<ViewMode>('chat')
@@ -24,7 +22,14 @@ function SidePanelContent() {
   }
 
   const handleSettings = () => {
-    setCurrentView('settings')
+    try {
+      // 打开 Options 页面
+      chrome.runtime.openOptionsPage()
+    } catch (error) {
+      console.error('无法打开设置页面:', error)
+      // 降级处理：在新标签页中打开设置
+      window.open(chrome.runtime.getURL('options.html'), '_blank')
+    }
   }
 
   const handleAdvancedMode = () => {
@@ -161,15 +166,15 @@ function SidePanelContent() {
             </button>
             <button
               onClick={handleSettings}
-              className={`flex-1 px-2 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
-                currentView === 'settings'
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-              }`}
+              className="flex-1 px-2 py-2 text-sm font-medium rounded-lg transition-all duration-200 text-muted-foreground hover:text-foreground hover:bg-muted/50 group"
+              title="打开设置页面"
             >
               <div className="flex items-center justify-center space-x-1">
-                <CogIcon className="w-4 h-4" />
+                <CogIcon className="w-4 h-4 group-hover:rotate-90 transition-transform duration-200" />
                 <span>设置</span>
+                <svg className="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
               </div>
             </button>
           </div>
@@ -195,9 +200,6 @@ function SidePanelContent() {
           <SavedImagesPage onBack={handleBackToChat} />
         )}
 
-        {currentView === 'settings' && (
-          <SettingsPage onBack={handleBackToChat} />
-        )}
 
         {currentView === 'advanced' && (
           <AdvancedEditor onBack={handleBackToChat} />
