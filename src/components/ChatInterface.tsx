@@ -28,6 +28,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
   const [isProcessing, setIsProcessing] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
+  // 添加图片消息
+  const addImageMessage = (imageUrl: string, content: string) => {
+    const imageMessage: ChatMessage = {
+      id: Date.now().toString(),
+      type: 'user',
+      content: content,
+      imageUrl: imageUrl,
+      timestamp: new Date()
+    }
+    setMessages(prev => [...prev, imageMessage])
+  }
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
@@ -35,6 +47,50 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
   useEffect(() => {
     scrollToBottom()
   }, [messages])
+
+  // 监听来自背景脚本的消息
+  useEffect(() => {
+
+    // 检查存储中是否有待处理的图片
+    const checkPendingImage = async () => {
+      try {
+        const result = await chrome.storage.local.get(['pendingImageUrl', 'timestamp'])
+        if (result.pendingImageUrl && result.timestamp) {
+          // 检查时间戳，如果图片是最近5秒内添加的，则处理它
+          const now = Date.now()
+          if (now - result.timestamp < 5000) {
+            // 添加图片
+            addImageMessage(result.pendingImageUrl, '')
+          }
+          // 无论是否处理，都清除存储的图片，避免重复处理
+          chrome.storage.local.remove(['pendingImageUrl', 'timestamp'])
+        }
+      } catch (error) {
+        console.error('检查待处理图片失败:', error)
+      }
+    }
+
+    // 监听存储变化
+    const handleStorageChange = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
+      if (areaName === 'local' && changes.pendingImageUrl && changes.pendingImageUrl.newValue) {
+        console.log('检测到新的待处理图片:', changes.pendingImageUrl.newValue)
+        // 延迟一点时间，确保存储完全更新
+        setTimeout(() => {
+          checkPendingImage()
+        }, 100)
+      }
+    }
+
+    // 页面加载时检查待处理图片
+    checkPendingImage()
+
+    // 监听存储变化
+    chrome.storage.onChanged.addListener(handleStorageChange)
+
+    return () => {
+      chrome.storage.onChanged.removeListener(handleStorageChange)
+    }
+  }, [])
 
   const handleSendMessage = async () => {
     if (!inputValue.trim() || isProcessing) return
@@ -53,10 +109,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
     onProcessingChange(true)
 
     try {
+      // 获取最新的用户图片
+      const lastUserImage = messages
+        .filter(m => m.type === 'user' && m.imageUrl)
+        .pop()?.imageUrl
+
       // 调用 AI 服务
       const result = await aiService.editImage({
         prompt: prompt,
-        imageUrl: undefined // 这里可以传入当前编辑的图片
+        imageUrl: lastUserImage // 使用最新的用户图片
       })
 
       if (result.success && result.imageUrl) {
@@ -134,14 +195,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
       const dataUrl = await convertFileToDataUrl(file)
       
       // 将上传的图片添加到聊天记录
-      const uploadMessage: ChatMessage = {
-        id: Date.now().toString(),
-        type: 'user',
-        content: '上传了新图片',
-        imageUrl: dataUrl,
-        timestamp: new Date()
-      }
-      setMessages(prev => [...prev, uploadMessage])
+      addImageMessage(dataUrl, '')
     } catch (error) {
       console.error('上传失败:', error)
       alert('上传失败，请重试')
@@ -214,20 +268,26 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange }) => 
                 )}
                 <div className="flex-1 min-w-0">
                   <div
-                    className={`px-4 py-3 rounded-2xl ${
+                    className={`rounded-2xl ${
                       message.type === 'user'
                         ? 'bg-gradient-primary text-white'
                         : 'tech-card text-foreground'
+                    } ${
+                      message.imageUrl && !message.content.trim() 
+                        ? 'p-0 overflow-hidden' 
+                        : 'px-4 py-3'
                     }`}
                   >
-                    <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{message.content}</p>
+                    {message.content.trim() && (
+                      <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{message.content}</p>
+                    )}
                     {message.imageUrl && (
-                      <div className="mt-3">
+                      <div className={message.content.trim() ? 'mt-3' : ''}>
                         <div className="relative group">
                           <img
                             src={message.imageUrl}
                             alt="AI 生成结果"
-                            className="w-full max-w-md h-auto object-cover rounded-xl cursor-pointer hover:scale-[1.01] transition-transform duration-200 shadow-lg"
+                            className="w-full max-w-md max-h-80 h-auto object-cover rounded-xl cursor-pointer hover:scale-[1.01] transition-transform duration-200 shadow-lg"
                             onClick={() => console.log('切换到该版本')}
                           />
                           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 rounded-xl transition-colors duration-200 flex items-center justify-center">
