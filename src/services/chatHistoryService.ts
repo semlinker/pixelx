@@ -209,6 +209,54 @@ class ChatHistoryService {
     }
   }
 
+  // 删除会话中的消息
+  async deleteMessage(sessionId: string, messageId: string): Promise<boolean> {
+    try {
+      const sessions = await this.getChatSessions()
+      const sessionIndex = sessions.findIndex(s => s.id === sessionId)
+      
+      if (sessionIndex === -1) {
+        console.error('会话不存在:', sessionId)
+        return false
+      }
+
+      // 从会话中删除消息
+      const session = sessions[sessionIndex]
+      const updatedMessages = session.messages.filter(msg => msg.id !== messageId)
+      
+      // 更新会话
+      sessions[sessionIndex] = {
+        ...session,
+        messages: updatedMessages,
+        updatedAt: Date.now()
+      }
+
+      // 保存更新后的会话
+      await chrome.storage.local.set({
+        [this.STORAGE_KEY]: sessions
+      })
+
+      // 如果删除的是当前会话的消息，也要更新当前会话
+      const currentSession = await this.getCurrentSession()
+      if (currentSession && currentSession.id === sessionId) {
+        const updatedCurrentSession = {
+          ...currentSession,
+          messages: updatedMessages,
+          updatedAt: Date.now()
+        }
+        await chrome.storage.local.set({
+          [this.CURRENT_SESSION_KEY]: updatedCurrentSession
+        })
+      }
+
+      console.log('删除消息:', messageId, '从会话:', sessionId)
+      return true
+    } catch (error) {
+      console.error('删除消息失败:', error)
+      return false
+    }
+  }
+
   // 删除会话
   async deleteSession(sessionId: string): Promise<boolean> {
     try {

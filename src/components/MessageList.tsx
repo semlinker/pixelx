@@ -12,6 +12,7 @@ interface MessageListProps {
   onViewImage: (imageUrl: string) => void
   onDownloadImage: (imageUrl: string) => void
   onCopyImage: (imageUrl: string) => void
+  onCopyText?: (text: string) => void
   onSaveImage: (imageUrl: string, messageId: string) => void
   onToggleFavorite: (imageId: string) => void
   onDeleteMessage: (messageId: string) => void
@@ -28,6 +29,7 @@ const MessageList: React.FC<MessageListProps> = ({
   onViewImage,
   onDownloadImage,
   onCopyImage,
+  onCopyText,
   onSaveImage,
   onToggleFavorite,
   onDeleteMessage,
@@ -64,6 +66,7 @@ const MessageList: React.FC<MessageListProps> = ({
             onViewImage={onViewImage}
             onDownloadImage={onDownloadImage}
             onCopyImage={onCopyImage}
+            onCopyText={onCopyText}
             onSaveImage={onSaveImage}
             onToggleFavorite={onToggleFavorite}
             onDeleteMessage={onDeleteMessage}

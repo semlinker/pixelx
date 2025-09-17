@@ -1,6 +1,7 @@
 import React from 'react'
 import { EyeIcon, DownloadIcon, ClipboardCopyIcon, SaveIcon, TrashIcon, HeartIcon } from './icons'
 import { useConfirm } from './ui/use-confirm'
+import { ConfirmDialog } from './ui/confirm-dialog'
 import type { ChatMessage } from '../hooks/useChatMessages'
 
 interface MessageItemProps {
@@ -13,6 +14,7 @@ interface MessageItemProps {
   onViewImage: (imageUrl: string) => void
   onDownloadImage: (imageUrl: string) => void
   onCopyImage: (imageUrl: string) => void
+  onCopyText?: (text: string) => void
   onSaveImage: (imageUrl: string, messageId: string) => void
   onToggleFavorite: (imageId: string) => void
   onDeleteMessage: (messageId: string) => void
@@ -28,6 +30,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
   onViewImage,
   onDownloadImage,
   onCopyImage,
+  onCopyText,
   onSaveImage,
   onToggleFavorite,
   onDeleteMessage
@@ -64,7 +67,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
               className={`rounded-2xl ${
                 message.type === 'user'
                   ? 'bg-gradient-primary text-white'
-                  : 'tech-card text-foreground'
+                  : 'bg-blue-500 text-white'
               } ${
                 message.imageUrl && !message.content.trim() 
                   ? 'p-0 overflow-hidden' 
@@ -72,7 +75,41 @@ const MessageItem: React.FC<MessageItemProps> = ({
               }`}
             >
               {message.content.trim() && (
-                <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{message.content}</p>
+                <div 
+                  className="relative group"
+                  onMouseEnter={onMouseEnter}
+                  onMouseLeave={onMouseLeave}
+                >
+                  <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{message.content}</p>
+                  {/* 文本消息的操作按钮 - 右上角显示 */}
+                  {isHovered && (
+                    <div className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 transform scale-90 group-hover:scale-100 transition-all duration-200">
+                      <div className="bg-white/20 backdrop-blur-sm rounded-full px-2 py-1.5 flex items-center space-x-1 shadow-lg border border-white/30">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onCopyText?.(message.content)
+                          }}
+                          className="p-1.5 text-gray-700 hover:text-blue-600 hover:bg-blue-100/50 rounded-full transition-all duration-200 hover:scale-110"
+                          title="复制文本"
+                        >
+                          <ClipboardCopyIcon className="w-3.5 h-3.5" />
+                        </button>
+                        <div className="w-px h-4 bg-gray-400/60"></div>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleDeleteMessage()
+                          }}
+                          className="p-1.5 text-gray-700 hover:text-red-600 hover:bg-red-100/50 rounded-full transition-all duration-200 hover:scale-110"
+                          title="删除消息"
+                        >
+                          <TrashIcon className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
               {message.imageUrl && (
                 <div className={message.content.trim() ? 'mt-3' : ''}>
@@ -88,15 +125,15 @@ const MessageItem: React.FC<MessageItemProps> = ({
                       onClick={() => onViewImage(message.imageUrl!)}
                     />
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 rounded-xl transition-colors duration-200 flex items-center justify-center">
-                      {/* 悬停时显示的操作按钮 */}
+                      {/* 悬停时显示的操作按钮 - 统一布局 */}
                       {isHovered && (
-                        <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-white/90 backdrop-blur-sm rounded-lg px-3 py-2 flex items-center space-x-2 shadow-lg">
+                        <div className="opacity-0 group-hover:opacity-100 transform scale-95 group-hover:scale-100 transition-all duration-200 bg-white/20 backdrop-blur-sm rounded-lg px-3 py-2 flex items-center space-x-2 shadow-lg border border-white/30">
                           <button
                             onClick={(e) => {
                               e.stopPropagation()
                               onViewImage(message.imageUrl!)
                             }}
-                            className="p-1.5 text-gray-700 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                            className="p-1.5 text-gray-700 hover:text-blue-600 hover:bg-blue-100/50 rounded-md transition-all duration-200 hover:scale-105"
                             title="查看大图"
                           >
                             <EyeIcon className="w-4 h-4" />
@@ -106,7 +143,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
                               e.stopPropagation()
                               onDownloadImage(message.imageUrl!)
                             }}
-                            className="p-1.5 text-gray-700 hover:text-green-600 hover:bg-green-50 rounded-md transition-colors"
+                            className="p-1.5 text-gray-700 hover:text-green-600 hover:bg-green-100/50 rounded-md transition-all duration-200 hover:scale-105"
                             title="下载图片"
                           >
                             <DownloadIcon className="w-4 h-4" />
@@ -116,7 +153,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
                               e.stopPropagation()
                               onCopyImage(message.imageUrl!)
                             }}
-                            className="p-1.5 text-gray-700 hover:text-purple-600 hover:bg-purple-50 rounded-md transition-colors"
+                            className="p-1.5 text-gray-700 hover:text-purple-600 hover:bg-purple-100/50 rounded-md transition-all duration-200 hover:scale-105"
                             title="复制图片"
                           >
                             <ClipboardCopyIcon className="w-4 h-4" />
@@ -129,7 +166,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
                                   onToggleFavorite(message.savedImageId)
                                 }
                               }}
-                              className="p-1.5 text-gray-700 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                              className="p-1.5 text-gray-700 hover:text-red-600 hover:bg-red-100/50 rounded-md transition-all duration-200 hover:scale-105"
                               title={isFavorite ? "取消收藏" : "添加收藏"}
                             >
                               <HeartIcon 
@@ -143,7 +180,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
                                 e.stopPropagation()
                                 onSaveImage(message.imageUrl!, message.id)
                               }}
-                              className="p-1.5 text-gray-700 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors"
+                              className="p-1.5 text-gray-700 hover:text-orange-600 hover:bg-orange-100/50 rounded-md transition-all duration-200 hover:scale-105"
                               title="保存到本地存储"
                             >
                               <SaveIcon className="w-4 h-4" />
@@ -154,7 +191,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
                               e.stopPropagation()
                               handleDeleteMessage()
                             }}
-                            className="p-1.5 text-gray-700 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                            className="p-1.5 text-gray-700 hover:text-red-600 hover:bg-red-100/50 rounded-md transition-all duration-200 hover:scale-105"
                             title="删除消息"
                           >
                             <TrashIcon className="w-4 h-4" />
@@ -166,9 +203,6 @@ const MessageItem: React.FC<MessageItemProps> = ({
                 </div>
               )}
             </div>
-            <div className="text-xs text-muted-foreground mt-2 ml-4">
-              {message.timestamp.toLocaleTimeString()}
-            </div>
           </div>
           {message.type === 'user' && (
             <div className="w-8 h-8 bg-gradient-primary rounded-full flex items-center justify-center flex-shrink-0 mt-1">
@@ -179,6 +213,18 @@ const MessageItem: React.FC<MessageItemProps> = ({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirm.isOpen}
+        onOpenChange={confirm.setIsOpen}
+        title={confirm.options.title}
+        description={confirm.options.description}
+        onConfirm={confirm.handleConfirm}
+        onCancel={confirm.handleCancel}
+        confirmText={confirm.options.confirmText}
+        cancelText={confirm.options.cancelText}
+        variant={confirm.options.variant}
+      />
     </div>
   )
 }

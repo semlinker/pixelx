@@ -118,7 +118,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange, sessi
 
   const handleSaveImage = async (imageUrl: string, messageId: string) => {
     try {
-      // 查找对应的消息以获取提示词
       const message = messages.find(m => m.id === messageId)
       const prompt = message?.content || ''
       
@@ -128,6 +127,24 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange, sessi
       updateMessageSavedImageId(messageId, savedImage.id)
     } catch (error) {
       console.error('保存失败:', error)
+    }
+  }
+
+  const handleCopyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast({
+        title: "复制成功",
+        description: "文本已复制到剪贴板",
+        variant: "success"
+      })
+    } catch (error) {
+      console.error('复制失败:', error)
+      toast({
+        title: "复制失败",
+        description: "请重试",
+        variant: "destructive"
+      })
     }
   }
 
@@ -151,6 +168,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ onProcessingChange, sessi
         onViewImage={viewImage}
         onDownloadImage={downloadImageFile}
         onCopyImage={copyImage}
+        onCopyText={handleCopyText}
         onSaveImage={handleSaveImage}
         onToggleFavorite={toggleFavorite}
         onDeleteMessage={deleteMessage}

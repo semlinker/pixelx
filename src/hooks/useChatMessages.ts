@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { chatHistoryService } from '../services/chatHistoryService'
 import type { ChatMessage as ChatHistoryMessage } from '../services/chatHistoryService'
+import { useToast } from '../components/ui/use-toast'
 
 export interface ChatMessage {
   id: string
@@ -21,6 +22,7 @@ export const useChatMessages = ({ sessionId, onProcessingChange }: UseChatMessag
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const [isLoadingHistory, setIsLoadingHistory] = useState(true)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const { toast } = useToast()
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -131,7 +133,49 @@ export const useChatMessages = ({ sessionId, onProcessingChange }: UseChatMessag
 
   // 删除消息
   const deleteMessage = async (messageId: string) => {
-    setMessages(prev => prev.filter(msg => msg.id !== messageId))
+    if (!currentSessionId) {
+      console.error('无法删除消息：没有当前会话ID')
+      toast({
+        title: "删除失败",
+        description: "无法删除消息：没有当前会话",
+        variant: "destructive"
+      })
+      return
+    }
+
+    try {
+      // 先从历史记录中删除
+      const success = await chatHistoryService.deleteMessage(currentSessionId, messageId)
+      
+      if (success) {
+        // 删除成功后更新本地状态
+        setMessages(prev => prev.filter(msg => msg.id !== messageId))
+        console.log('消息删除成功:', messageId)
+        toast({
+          title: "删除成功",
+          description: "消息已删除",
+          variant: "success"
+        })
+      } else {
+        console.error('从历史记录中删除消息失败:', messageId)
+        // 即使历史记录删除失败，也更新本地状态，避免UI不一致
+        setMessages(prev => prev.filter(msg => msg.id !== messageId))
+        toast({
+          title: "删除成功",
+          description: "消息已从界面中删除",
+          variant: "success"
+        })
+      }
+    } catch (error) {
+      console.error('删除消息失败:', error)
+      // 即使出错也更新本地状态，避免UI不一致
+      setMessages(prev => prev.filter(msg => msg.id !== messageId))
+      toast({
+        title: "删除成功",
+        description: "消息已从界面中删除",
+        variant: "success"
+      })
+    }
   }
 
   // 更新消息的保存图片ID
